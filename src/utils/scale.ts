@@ -17,6 +17,11 @@ export function invert(scale, x, start) {
   const { domain } = scale.getOptions();
   const offset = start ? -1 : 0;
   const step = scale.getStep();
+  // Points have no band edges; use the midpoint between adjacent categories.
+  if (scale.getBandWidth() === 0) {
+    const index = step === 0 ? 0 : Math.round((x - adjustedRange[0]) / step);
+    return domain[constrain(index, 0, domain.length - 1)];
+  }
   const range = start ? adjustedRange : adjustedRange.map((d) => d + step);
   // R[i0 - 1] < x <= R[i0]
   const i0 = bisectLeft(range, x);

@@ -124,4 +124,37 @@ describe('brush selection coordinates', () => {
       expect(abstractOf(selection, scale)).toEqual(expected);
     },
   );
+
+  it.each([0, 0.5])(
+    'uses midpoint boundaries for point scales with padding %s',
+    (padding) => {
+      const scale = {
+        x: new Point({ domain, range: [0, 1], padding }),
+        y: new Linear({ domain: [0, 100], range: [0, 1] }),
+      };
+      const coordinate = new Coordinate({ width: 500, height: 200 }).transform(
+        'cartesian',
+      );
+
+      expect(selectionOf(225, 40, 275, 160, scale, coordinate)).toEqual([
+        ['H'],
+        [20, 80],
+      ]);
+    },
+  );
+
+  it('uses midpoint boundaries for categorical points on the y axis', () => {
+    const scale = {
+      x: new Linear({ domain: [0, 100], range: [0, 1] }),
+      y: new Point({ domain, range: [0, 1] }),
+    };
+    const coordinate = new Coordinate({ width: 200, height: 500 }).transform(
+      'cartesian',
+    );
+
+    expect(selectionOf(40, 225, 160, 275, scale, coordinate)).toEqual([
+      [20, 80],
+      ['H'],
+    ]);
+  });
 });

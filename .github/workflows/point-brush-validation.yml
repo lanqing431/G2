@@ -1,0 +1,47 @@
+name: Point brush full validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 165cb361480cbb1dda151162c0751fcf4da7435c
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g pnpm@10.34.9
+      - run: pnpm install
+      - name: Prove the new tests reproduce the original bug
+        run: |
+          git show 3c36eefd2a15dd8b8603e8b545f1eb001c9ac0b5:src/utils/scale.ts > src/utils/scale.ts
+          set +e
+          TZ=Asia/Shanghai pnpm exec vitest run __tests__/unit/utils/scale.spec.ts __tests__/integration/api-chart-point-brush-domain.spec.ts --reporter=json --outputFile="$RUNNER_TEMP/red.json"
+          result=$?
+          set -e
+          test "$result" -ne 0
+          python3 - <<'PY'
+          import json,os
+          report=json.load(open(os.environ['RUNNER_TEMP']+'/red.json'))
+          assert report['numFailedTests']==4, report
+          assert report['numPassedTests']==12, report
+          print('Original implementation: 4 new regressions fail, 12 existing controls pass')
+          PY
+          git show 165cb361480cbb1dda151162c0751fcf4da7435c:src/utils/scale.ts > src/utils/scale.ts
+          git diff --exit-code
+      - name: Run the complete upstream CI command (lint, coverage tests, all builds and size gates)
+        run: pnpm run ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: point-brush-validation
+          path: |
+            ${{ runner.temp }}/red.json
+            coverage/lcov.info
+            __tests__/integration/snapshots/**/*-actual.svg
+            __tests__/integration/snapshots/**/*-actual.html
